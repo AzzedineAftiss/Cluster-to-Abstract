@@ -1,0 +1,61 @@
+
+# Global reproducibility
+seed: 42
+
+# Dataset
+dataset:
+  name: ccdv/pubmed-summarization
+  splits:
+    train: train
+    val: validation
+    test: test
+  # how many validation docs to use for K-tuning (hold-out protocol)
+  k_tune_val_subsample: 500
+# 500
+# Preprocessing
+preprocess:
+  lowercase: true
+  remove_stopwords: true
+  lemmatize: true
+  expand_contractions: true
+  min_sentence_len: 3
+
+# Extractive stage
+extractive:
+  embedding_model: all-MiniLM-L6-v2
+  distance_metric: euclidean       # euclidean | cosine
+  k_grid: [10,20,30,40,50,60,70,80,90]
+  k_gain_eps: 0.03                # stop when s(K+Δ)-s(K)<eps #  0.01
+  k_grid_step: 10                  # Δ = 10 (for doc)
+  embedding_candidates : ["all-mpnet-base-v2", "multi-qa-mpnet-base-dot-v1", "all-distilroberta-v1", "all-MiniLM-L12-v2", "all-MiniLM-L6-v2", "paraphrase-albert-small-v2", "paraphrase-TinyBERT-L6-v2", "msmarco-bert-base-dot-v5"]
+
+# Abstractive stage (LLM)
+abstractive:
+  model: gpt-4o-mini
+  temperature: 1
+  top_p: 1
+  max_tokens: 300
+  system_prompt: |
+    You are an expert biomedical summarizer. Write a single-paragraph abstract
+    ONLY from the provided EVIDENCE. Do not add or infer facts that are not present.
+    Preserve biomedical entities, numbers, units, and effect directions exactly as written.
+    Use past tense, a formal scientific tone, and paraphrase rather than copying long spans.
+    No citations, tables/figures/software names, bullet points, or headings.
+  user_prompt_template: |
+    Write a PubMed-style abstract ONLY from the EVIDENCE below.
+    Structure: Background → Objective → Methods → Results → Conclusion.
+    Results (key numeric outcomes with exact values/p-values if present) → Conclusion.
+    If a detail (e.g., p-value) is not in the evidence, omit it rather than inventing it.
+
+    Return only the abstract paragraph.
+
+    EVIDENCE:
+    <<<
+    {EVIDENCE}
+    >>>
+
+# Evaluation
+eval:
+  use_rouge: true
+  use_bertscore: true
+  bertscore_model: distilbert-base-uncased
